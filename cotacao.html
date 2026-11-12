@@ -22,7 +22,7 @@ textarea{min-height:85px;resize:vertical}.grid{display:grid;grid-template-column
 #publicCalendar button:disabled{opacity:.45;cursor:default}
 #publicCalendar .calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;text-align:center;margin-top:6px}
 #publicCalendar .free{background:#175336;color:#e2ffed}
-#publicCalendar .busy{background:#8c292c;color:#fff1f1}
+#publicCalendar button.busy:disabled{opacity:1} #publicCalendar .busy{background:#8c292c;color:#fff1f1}
 #calendarMonth{text-transform:capitalize}
 </style></head><body><main class="wrap"><section class="card">
 <div class="logo">MICHELON</div><div class="sub">VIAGENS EXECUTIVAS</div>
@@ -54,7 +54,7 @@ textarea{min-height:85px;resize:vertical}.grid{display:grid;grid-template-column
 </div>
 <section id="publicCalendar" aria-label="Calendário de disponibilidade">
 <header><button id="calendarPrev" type="button" aria-label="Mês anterior">‹</button><strong id="calendarMonth" aria-live="polite"></strong><button id="calendarNext" type="button" aria-label="Próximo mês">›</button></header>
-<p class="hint" style="margin:8px 0">🟢 Disponível · 🔴 Com reserva (consulte o horário)</p>
+<p class="hint" style="margin:8px 0">🟢 Disponível · 🔴 Com reserva ou indisponível</p>
 <div class="calendar-grid" aria-hidden="true"><span>D</span><span>S</span><span>T</span><span>Q</span><span>Q</span><span>S</span><span>S</span></div>
 <div id="calendarDays" class="calendar-grid"></div>
 <p id="calendarStatus" class="hint" role="status" style="margin:8px 0 0"></p>
@@ -299,7 +299,32 @@ window.addEventListener('load',()=>{
 </script><script>(()=>{'use strict';
 const PROJECT='https://tabdtuujeuwplckpzjvm.supabase.co',KEY='sb_publishable_1MhIIpF8npEuPrVFagdi-g_cWvBeTnR';
 const $=id=>document.getElementById(id);let sequence=0;
-async function slots(from,to){const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),12000);try{const url=PROJECT+'/rest/v1/michelon_busy_slots?select=start_at,end_at&start_at=lt.'+encodeURIComponent(to)+'&end_at=gt.'+encodeURIComponent(from)+'&order=start_at.asc&limit=500';const r=await fetch(url,{headers:{apikey:KEY},signal:abort.signal,cache:'no-store'});if(!r.ok)throw Error('Agenda indisponível');const a=await r.json();if(!Array.isArray(a))throw Error('Resposta inválida');return a}finally{clearTimeout(timer)}}
+async function slots(from,to){
+ const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),12000);
+ const dayOf=value=>new Date(Date.parse(value)-10800000).toISOString().slice(0,10);
+ const fetchRows=async path=>{
+  const response=await fetch(PROJECT+'/rest/v1/'+path,{
+   headers:{apikey:KEY},signal:abort.signal,cache:'no-store'
+  });
+  if(!response.ok)throw Error('Agenda indisponível');
+  const rows=await response.json();
+  if(!Array.isArray(rows))throw Error('Resposta inválida');
+  return rows;
+ };
+ try{
+  const [busy,closed]=await Promise.all([
+   fetchRows('michelon_busy_slots?select=start_at,end_at&start_at=lt.'+encodeURIComponent(to)+'&end_at=gt.'+encodeURIComponent(from)+'&order=start_at.asc&limit=500'),
+   fetchRows('michelon_closed_days?select=day&day=gte.'+dayOf(from)+'&day=lte.'+dayOf(to)+'&limit=500')
+  ]);
+  return busy.concat(closed.map(({day})=>({
+   start_at:instant(day,'00:00'),end_at:dayEnd(day),closedDay:day
+  })));
+ }finally{
+  abort.abort();
+  clearTimeout(timer);
+ }
+}
+
 const instant=(d,h)=>/^\d{4}-\d{2}-\d{2}$/.test(d)&&/^\d{2}:\d{2}$/.test(h)?d+'T'+h+':00-03:00':null;
 function validateSlots(busy){
  if(busy.length>=500)throw Error('Consulta incompleta');
@@ -353,9 +378,10 @@ async function renderCalendar(){
   for(let date=new Date(month);date<following;date.setUTCDate(date.getUTCDate()+1)){
    const day=date.toISOString().slice(0,10),button=document.createElement('button');
    const occupied=overlaps(busy,instant(day,'00:00'),dayEnd(day));
-   button.type='button';button.textContent=date.getUTCDate();button.disabled=day<today;
+   const closed=busy.some(slot=>slot.closedDay===day);
+   button.type='button';button.textContent=date.getUTCDate();button.disabled=day<today||closed;
    button.className=day<today?'past':occupied?'busy':'free';
-   button.setAttribute('aria-label',date.toLocaleDateString('pt-BR',{timeZone:'UTC'})+' · '+(day<today?'data passada':occupied?'com reserva':'disponível'));
+   button.setAttribute('aria-label',date.toLocaleDateString('pt-BR',{timeZone:'UTC'})+' · '+(day<today?'data passada':closed?'indisponível':occupied?'com reserva':'disponível'));
    button.onclick=()=>{$('data').value=day;$('data').dispatchEvent(new Event('change',{bubbles:true}));$('hora').focus()};
    grid.append(button);
   }
