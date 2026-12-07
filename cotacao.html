@@ -34,7 +34,7 @@ textarea{min-height:85px;resize:vertical}.grid{display:grid;grid-template-column
 <option value="viagem">🛣️ Viagem entre cidades</option>
 <option value="urbano">📍 Corrida dentro da cidade</option>
 </select>
-<label>Tipo de trajeto</label><select id="tipo" onchange="mudarTrajeto()"><option>Ida</option><option>Ida e volta</option></select>
+<label for="tipo">Tipo de trajeto</label><select id="tipo" onchange="mudarTrajeto()"><option>Ida</option><option>Ida e volta</option></select>
 <label id="lblOrigem">Cidade de origem *</label><button type="button" id="btnGpsOrigem" class="gpsbutton" onclick="localizarOrigemGPS()">📍 Usar minha localização atual</button><div id="gpsStatus" class="searchnote" role="status" aria-live="polite">A localização pode ser preenchida automaticamente com sua autorização.</div><div class="autowrap"><input id="origem" placeholder="Ex.: Limeira, SP"><div class="autosuggest" id="sug_origem" role="listbox"></div></div><div class="searchnote" id="note_origem" aria-live="polite"></div>
 <label for="aeroportoRapido">Destino rápido (opcional)</label><select id="aeroportoRapido" onchange="selecionarAeroporto()"><option value="">Outro destino — digitar abaixo</option><option value="Aeroporto Internacional de Guarulhos (GRU), Guarulhos, SP">Aeroporto de Guarulhos (GRU)</option><option value="Aeroporto Internacional de Viracopos (VCP), Campinas, SP">Viracopos (VCP)</option><option value="Aeroporto de Congonhas (CGH), São Paulo, SP">Congonhas (CGH)</option></select>
 <label id="lblDestino">Cidade de destino *</label><div class="autowrap"><input id="destino" placeholder="Ex.: Campinas, SP"><div class="autosuggest" id="sug_destino" role="listbox"></div></div><div class="searchnote" id="note_destino" aria-live="polite"></div><div id="cepBox" style="display:none">
@@ -59,11 +59,11 @@ textarea{min-height:85px;resize:vertical}.grid{display:grid;grid-template-column
 <div id="calendarDays" class="calendar-grid"></div>
 <p id="calendarStatus" class="hint" role="status" style="margin:8px 0 0"></p>
 </section>
-<div class="grid"><div><label>Data *</label><input id="data" type="date"></div><div><label>Horário *</label><input id="hora" type="time"></div></div>
+<div class="grid"><div><label id="rotuloDataIda" for="data">Data *</label><input id="data" type="date"></div><div><label id="rotuloHoraIda" for="hora">Horário *</label><input id="hora" type="time"></div></div>
 <div class="grid"><div><label>Passageiros</label><input id="passageiros" type="number" min="1" value="1"></div><div id="retornoResumo" style="display:none"></div></div>
 <div id="camposRetorno" style="display:none;border-top:1px solid #66512b;margin-top:18px;padding-top:6px">
 <h2 style="font-size:18px;margin-top:14px">↩️ Dados do retorno</h2>
-<div class="hint">Os locais são preenchidos automaticamente invertendo a ida, mas o cliente pode alterar.</div>
+<div class="hint">O retorno pode ser no mesmo dia ou em outra data. Os locais são preenchidos a partir da ida e podem ser alterados.</div>
 <label>Origem do retorno *</label><input id="origemRetorno" placeholder="Local onde começa o retorno">
 <label>Destino do retorno *</label><input id="destinoRetorno" placeholder="Local final do retorno">
 <div class="grid">
@@ -148,6 +148,8 @@ async function localizarEnderecos(){
 function mudarTrajeto(){
  const volta=$('tipo').value==='Ida e volta';
  $('camposRetorno').style.display=volta?'block':'none';
+ $('rotuloDataIda').textContent=volta?'Data da ida *':'Data *';
+ $('rotuloHoraIda').textContent=volta?'Horário da ida *':'Horário *';
  if(volta){
   $('origemRetorno').value=$('destino').value.trim();
   $('destinoRetorno').value=$('origem').value.trim();
@@ -177,18 +179,20 @@ async function enviar(){
  if(agendaSnapshot!==['data','hora','dataRetorno','horaRetorno','tipo'].map(id=>$(id).value).join('|')){alert('Data ou horário alterado durante a consulta. Confira e tente novamente.');return}
  if(!livre){alert(document.getElementById('avPublicStatus').textContent);return}
  const dataBR=data.split('-').reverse().join('/');
+ const retorno=$('tipo').value==='Ida e volta';
+ const outraData=retorno&&$('dataRetorno').value!==data;
+ const trajeto=outraData?'Ida e volta em datas diferentes':$('tipo').value;
  const linhas=['🚐 *SOLICITAÇÃO DE COTAÇÃO - MICHELON*','',
  '👤 Cliente: '+nome,
  $('fone').value.trim()?'📱 WhatsApp: '+$('fone').value.trim():'',
  '🚘 Serviço: '+($('servico').value==='urbano'?'Corrida dentro da cidade':'Viagem entre cidades'),
- '🛣️ Trajeto: '+$('tipo').value,
+ '🛣️ Trajeto: '+trajeto,
  '📍 Origem: '+origem+($('cepOrigem').value.trim()?' | CEP: '+$('cepOrigem').value.trim():'')+($('numOrigem').value.trim()?' | Nº: '+$('numOrigem').value.trim():''),
  '🏁 Destino: '+destino+($('cepDestino').value.trim()?' | CEP: '+$('cepDestino').value.trim():'')+($('numDestino').value.trim()?' | Nº: '+$('numDestino').value.trim():'') ,
  $('parada').value.trim()?'📌 Parada: '+$('parada').value.trim():'',
- '📅 Data: '+dataBR,
- '🕐 Horário: '+hora,
+ (retorno?'📅 Data da ida: ':'📅 Data: ')+dataBR,
+ (retorno?'🕐 Horário da ida: ':'🕐 Horário: ')+hora,
  '👥 Passageiros: '+$('passageiros').value,
- $('tipo').value==='Ida e volta'?'':'',
  $('tipo').value==='Ida e volta'?'↩️ *RETORNO*':'',
  $('tipo').value==='Ida e volta'?'📍 Origem do retorno: '+$('origemRetorno').value.trim():'',
  $('tipo').value==='Ida e volta'?'🏁 Destino do retorno: '+$('destinoRetorno').value.trim():'',
@@ -350,12 +354,20 @@ async function check(strict){
   const ret=isReturn?instant($('dataRetorno').value,$('horaRetorno').value):null;
   if(isReturn&&!ret&&strict)throw Error('Informe a data e o horário do retorno.');
   if(ret&&Date.parse(ret)<=Date.parse(start))throw Error('O retorno precisa ser posterior ao embarque de ida.');
-  const from=start,to=new Date(Date.parse(ret||start)+1).toISOString();
-  const busy=await slots(from,to);
+  const separateDays=ret&&$('dataRetorno').value!==day;
+  const after=point=>new Date(Date.parse(point)+1).toISOString();
+  const windows=separateDays
+   ? [[start,after(start),'ida'],[ret,after(ret),'retorno']]
+   : [[start,after(ret||start),'trajeto']];
+  const results=await Promise.all(windows.map(async ([from,to,leg])=>{
+   const busy=await slots(from,to);
+   validateSlots(busy);
+   return overlaps(busy,from,to)?leg:'';
+  }));
   if(token!==sequence)return false;
-  validateSlots(busy);
-  if(overlaps(busy,from,to)){
-   msg.textContent='Horário indisponível. Escolha outro horário ou data.';return false;
+  const unavailable=results.find(Boolean);
+  if(unavailable){
+   msg.textContent='Horário indisponível para '+(unavailable==='ida'?'a ida':'o '+unavailable)+'. Escolha outro horário ou data.';return false;
   }
   msg.textContent=isReturn&&!ret?'Informe também a data e o horário do retorno.':'Horário livre para solicitar cotação. A solicitação não confirma a reserva.';
   return !isReturn||Boolean(ret);
