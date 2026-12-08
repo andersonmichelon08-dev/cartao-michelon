@@ -21,6 +21,7 @@ textarea{min-height:85px;resize:vertical}.grid{display:grid;grid-template-column
 #publicCalendar header button{padding:0 12px}
 #publicCalendar button:disabled{opacity:.45;cursor:default}
 #publicCalendar .calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;text-align:center;margin-top:6px}
+#publicCalendar .partial{background:#8a4809;color:#fff7e6}
 #publicCalendar .free{background:#175336;color:#e2ffed}
 #publicCalendar button.busy:disabled{opacity:1} #publicCalendar .busy{background:#8c292c;color:#fff1f1}
 #calendarMonth{text-transform:capitalize}
@@ -80,7 +81,7 @@ textarea{min-height:85px;resize:vertical}.grid{display:grid;grid-template-column
 <details class="form-details"><summary>Ver calendário de disponibilidade</summary>
 <section id="publicCalendar" aria-label="Calendário de disponibilidade">
 <header><button id="calendarPrev" type="button" aria-label="Mês anterior">‹</button><strong id="calendarMonth" aria-live="polite"></strong><button id="calendarNext" type="button" aria-label="Próximo mês">›</button></header>
-<p class="hint" style="margin:8px 0">🟢 Disponível · 🔴 Com reserva ou indisponível</p>
+<p class="hint" style="margin:8px 0">🟢 Livre · 🟠 Alguns horários reservados · 🔴 Dia indisponível</p>
 <div class="calendar-grid" aria-hidden="true"><span>D</span><span>S</span><span>T</span><span>Q</span><span>Q</span><span>S</span><span>S</span></div>
 <div id="calendarDays" class="calendar-grid"></div>
 <p id="calendarStatus" class="hint" role="status" style="margin:8px 0 0"></p>
@@ -504,6 +505,19 @@ async function check(strict){
   return false;
  }
 }
+function calendarDayState(busy,day){
+ const start=Date.parse(instant(day,'00:00')),end=Date.parse(dayEnd(day));
+ const intervals=busy.map(slot=>[Date.parse(slot.start_at),Date.parse(slot.end_at)])
+  .filter(([from,to])=>from<end&&to>start).sort(([a],[b])=>a-b);
+ if(!intervals.length)return 'free';
+ let coveredUntil=start;
+ for(const [from,to] of intervals){
+  if(from>coveredUntil)return 'partial';
+  coveredUntil=Math.max(coveredUntil,to);
+  if(coveredUntil>=end)return 'busy';
+ }
+ return 'partial';
+}
 const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 const month=new Date(today.slice(0,7)+'-01T00:00:00Z');
 const grid=$('calendarDays'),previous=$('calendarPrev'),next=$('calendarNext');
@@ -524,11 +538,11 @@ async function renderCalendar(){
   for(let i=0;i<month.getUTCDay();i++)grid.append(document.createElement('span'));
   for(let date=new Date(month);date<following;date.setUTCDate(date.getUTCDate()+1)){
    const day=date.toISOString().slice(0,10),button=document.createElement('button');
-   const occupied=overlaps(busy,instant(day,'00:00'),dayEnd(day));
-   const closed=busy.some(slot=>slot.closedDay===day);
-   button.type='button';button.textContent=date.getUTCDate();button.disabled=day<today||closed;
-   button.className=day<today?'past':occupied?'busy':'free';
-   button.setAttribute('aria-label',date.toLocaleDateString('pt-BR',{timeZone:'UTC'})+' · '+(day<today?'data passada':closed?'indisponível':occupied?'com reserva':'disponível'));
+   const state=day<today?'past':calendarDayState(busy,day);
+   const labels={past:'data passada',busy:'dia indisponível',partial:'alguns horários reservados',free:'livre'};
+   button.type='button';button.textContent=date.getUTCDate();button.disabled=state==='past'||state==='busy';
+   button.className=state;
+   button.setAttribute('aria-label',date.toLocaleDateString('pt-BR',{timeZone:'UTC'})+' · '+labels[state]);
    button.onclick=()=>{$('data').value=day;$('data').dispatchEvent(new Event('change',{bubbles:true}));$('hora').focus()};
    grid.append(button);
   }
