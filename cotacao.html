@@ -27,10 +27,6 @@ textarea{min-height:85px;resize:vertical}.grid{display:grid;grid-template-column
 .paradas{border:0;padding:0;margin:16px 0 0;min-width:0}
 .paradas legend{color:#d9c28d;font-size:13px;font-weight:bold;padding:0}
 .paradas .hint{margin:4px 0 8px}
-.parada-campos{display:flex;align-items:center;gap:8px}
-.parada-campos input{min-width:0}
-.paradas button{border:1px solid #b98a35;border-radius:12px;background:#282014;color:#f7e3b2;padding:10px;min-height:44px;font:inherit;font-size:14px;cursor:pointer}
-#adicionarParada{width:100%}
 #listaParadas:not(:empty){margin-bottom:8px}
 .form-section{font-size:17px;margin:0;padding-top:15px;border-top:1px solid #66512b}
 .form-details{margin:12px 0;color:#d9c28d;font-size:14px}
@@ -38,12 +34,18 @@ textarea{min-height:85px;resize:vertical}.grid{display:grid;grid-template-column
 </style></head><body><main class="wrap"><section class="card">
 <div class="logo">MICHELON</div><div class="sub">VIAGENS EXECUTIVAS</div>
 <h2>🚐 Solicitar cotação</h2><div class="hint">Informe o trajeto e envie a solicitação pelo WhatsApp.</div>
-<label id="lblOrigem" for="origem">Ponto de partida ou primeiro embarque *</label><button type="button" id="btnGpsOrigem" class="gpsbutton" onclick="localizarOrigemGPS()">📍 Usar minha localização atual</button><div id="gpsStatus" class="searchnote" role="status" aria-live="polite">Se o embarque for em outro local, digite o endereço abaixo.</div><div class="autowrap"><input id="origem" placeholder="Endereço ou cidade de saída"><div class="autosuggest" id="sug_origem" role="listbox"></div></div><div class="searchnote" id="note_origem" aria-live="polite"></div>
+<label id="lblOrigem" for="origem">Origem *</label><button type="button" id="btnGpsOrigem" class="gpsbutton" onclick="localizarOrigemGPS()">📍 Usar minha localização atual</button><div id="gpsStatus" class="searchnote" role="status" aria-live="polite">Se o embarque for em outro local, digite o endereço abaixo.</div><div class="autowrap"><input id="origem" placeholder="Endereço ou cidade de saída"><div class="autosuggest" id="sug_origem" role="listbox"></div></div><div class="searchnote" id="note_origem" aria-live="polite"></div>
 <fieldset class="paradas">
-<legend>Paradas na ida (opcional)</legend>
-<p class="hint">Adicione os próximos endereços de embarque ou de parada antes do destino final.</p>
-<div id="listaParadas"></div>
-<button id="adicionarParada" type="button">+ Adicionar parada</button>
+<legend>Endereços adicionais de embarque</legend>
+<p class="hint">Preencha um endereço para cada local onde vai buscar mais passageiros. Deixe em branco os campos que não precisar.</p>
+<div id="listaParadas">
+<label for="enderecoParada1">Origem 1 (opcional)</label>
+<input id="enderecoParada1" placeholder="Rua, número e cidade">
+<label for="enderecoParada2">Origem 2 (opcional)</label>
+<input id="enderecoParada2" placeholder="Rua, número e cidade">
+<label for="enderecoParada3">Origem 3 (opcional)</label>
+<input id="enderecoParada3" placeholder="Rua, número e cidade">
+</div>
 </fieldset>
 <label id="lblDestino" for="destino">Destino final *</label><div class="autowrap"><input id="destino" placeholder="Endereço, cidade ou nome do local"><div class="autosuggest" id="sug_destino" role="listbox"></div></div><div class="searchnote" id="note_destino" aria-live="polite"></div>
 <details class="form-details"><summary>Opções de endereço e serviço</summary>
@@ -84,7 +86,7 @@ textarea{min-height:85px;resize:vertical}.grid{display:grid;grid-template-column
 <div class="grid"><div><label for="passageiros">Passageiros</label><input id="passageiros" type="number" min="1" value="1"></div><div id="retornoResumo" style="display:none"></div></div>
 <div id="camposRetorno" style="display:none;border-top:1px solid #66512b;margin-top:18px;padding-top:6px">
 <h2 style="font-size:18px;margin-top:14px">↩️ Dados do retorno</h2>
-<p class="hint">O retorno começa no destino final e passa pelos endereços da ida em ordem inversa.</p>
+<p class="hint">A volta começa no destino final e deixa os passageiros nos endereços da ida, em ordem inversa. Informe só a data e o horário da volta.</p>
 <div class="grid">
 <div><label>Data do retorno *</label><input id="dataRetorno" type="date"></div>
 <div><label>Horário do retorno *</label><input id="horaRetorno" type="time"></div>
@@ -179,41 +181,6 @@ $('data').addEventListener('change',()=>{
  }
 });
 const listaParadas=$('listaParadas');
-const adicionarParada=$('adicionarParada');
-let proximoIdParada=0;
-
-function numerarParadas(){
- Array.from(listaParadas.children).forEach((linha, indice)=>{
-  const numero=indice+1;
-  linha.querySelector('label').textContent='Parada '+numero;
-  linha.querySelector('button').setAttribute('aria-label','Remover parada '+numero);
- });
-}
-
-adicionarParada.addEventListener('click',()=>{
- const linha=document.createElement('div');
- const label=document.createElement('label');
- const campos=document.createElement('div');
- campos.className='parada-campos';
- const endereco=document.createElement('input');
- endereco.id='enderecoParada'+(++proximoIdParada);
- endereco.placeholder='Endereço ou nome do local';
- label.htmlFor=endereco.id;
- const remover=document.createElement('button');
- remover.type='button';
- remover.textContent='Remover';
- remover.addEventListener('click',()=>{
-  const foco=linha.nextElementSibling?.querySelector('input')||adicionarParada;
-  linha.remove();
-  numerarParadas();
-  foco.focus();
- });
- campos.append(endereco,remover);
- linha.append(label,campos);
- listaParadas.append(linha);
- numerarParadas();
- endereco.focus();
-});
 
 async function enviar(){
  if(window.michelonSending)return;
