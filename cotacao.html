@@ -27,6 +27,10 @@ textarea{min-height:85px;resize:vertical}.grid{display:grid;grid-template-column
 .paradas{border:0;padding:0;margin:16px 0 0;min-width:0}
 .paradas legend{color:#d9c28d;font-size:13px;font-weight:bold;padding:0}
 .paradas .hint{margin:4px 0 8px}
+.parada-campos{display:flex;align-items:center;gap:8px}
+.parada-campos input{min-width:0}
+.paradas button{border:1px solid #b98a35;border-radius:12px;background:#282014;color:#f7e3b2;padding:10px;min-height:44px;font:inherit;font-size:14px;cursor:pointer}
+#adicionarParada{width:100%}
 #listaParadas:not(:empty){margin-bottom:8px}
 .form-section{font-size:17px;margin:0;padding-top:15px;border-top:1px solid #66512b}
 .form-details{margin:12px 0;color:#d9c28d;font-size:14px}
@@ -34,18 +38,17 @@ textarea{min-height:85px;resize:vertical}.grid{display:grid;grid-template-column
 </style></head><body><main class="wrap"><section class="card">
 <div class="logo">MICHELON</div><div class="sub">VIAGENS EXECUTIVAS</div>
 <h2>🚐 Solicitar cotação</h2><div class="hint">Informe o trajeto e envie a solicitação pelo WhatsApp.</div>
-<label id="lblOrigem" for="origem">Origem *</label><button type="button" id="btnGpsOrigem" class="gpsbutton" onclick="localizarOrigemGPS()">📍 Usar minha localização atual</button><div id="gpsStatus" class="searchnote" role="status" aria-live="polite">Se o embarque for em outro local, digite o endereço abaixo.</div><div class="autowrap"><input id="origem" placeholder="Endereço ou cidade de saída"><div class="autosuggest" id="sug_origem" role="listbox"></div></div><div class="searchnote" id="note_origem" aria-live="polite"></div>
-<fieldset class="paradas">
-<legend>Endereços adicionais de embarque</legend>
-<p class="hint">Preencha um endereço para cada local onde vai buscar mais passageiros. Deixe em branco os campos que não precisar.</p>
-<div id="listaParadas">
-<label for="enderecoParada1">Origem 1 (opcional)</label>
-<input id="enderecoParada1" placeholder="Rua, número e cidade">
-<label for="enderecoParada2">Origem 2 (opcional)</label>
-<input id="enderecoParada2" placeholder="Rua, número e cidade">
-<label for="enderecoParada3">Origem 3 (opcional)</label>
-<input id="enderecoParada3" placeholder="Rua, número e cidade">
+<label id="lblOrigem" for="origem">Ponto de partida ou primeiro embarque *</label><button type="button" id="btnGpsOrigem" class="gpsbutton" onclick="localizarOrigemGPS()">📍 Usar minha localização atual</button><div id="gpsStatus" class="searchnote" role="status" aria-live="polite">Se o embarque for em outro local, digite o endereço abaixo.</div><div class="autowrap"><input id="origem" placeholder="Endereço ou cidade de saída"><div class="autosuggest" id="sug_origem" role="listbox"></div></div><div class="searchnote" id="note_origem" aria-live="polite"></div>
+<div id="numeroGpsBox" hidden>
+<label for="numeroGps">Qual é o número do imóvel?</label>
+<input id="numeroGps" type="text" maxlength="20" placeholder="Ex.: 123 ou 123A" aria-describedby="numeroGpsAjuda">
+<div id="numeroGpsAjuda" class="searchnote">Se o local não tiver número, digite S/N.</div>
 </div>
+<fieldset class="paradas">
+<legend>Paradas na ida (opcional)</legend>
+<p class="hint">Adicione os próximos endereços de embarque ou de parada antes do destino final.</p>
+<div id="listaParadas"></div>
+<button id="adicionarParada" type="button">+ Adicionar parada</button>
 </fieldset>
 <label id="lblDestino" for="destino">Destino final *</label><div class="autowrap"><input id="destino" placeholder="Endereço, cidade ou nome do local"><div class="autosuggest" id="sug_destino" role="listbox"></div></div><div class="searchnote" id="note_destino" aria-live="polite"></div>
 <details class="form-details"><summary>Opções de endereço e serviço</summary>
@@ -86,7 +89,8 @@ textarea{min-height:85px;resize:vertical}.grid{display:grid;grid-template-column
 <div class="grid"><div><label for="passageiros">Passageiros</label><input id="passageiros" type="number" min="1" value="1"></div><div id="retornoResumo" style="display:none"></div></div>
 <div id="camposRetorno" style="display:none;border-top:1px solid #66512b;margin-top:18px;padding-top:6px">
 <h2 style="font-size:18px;margin-top:14px">↩️ Dados do retorno</h2>
-<p class="hint">A volta começa no destino final e deixa os passageiros nos endereços da ida, em ordem inversa. Informe só a data e o horário da volta.</p>
+<p id="retornoPendente" class="hint">Preencha o primeiro embarque e o destino da ida para ver os endereços da volta.</p>
+<ol id="enderecosRetorno" class="hint" aria-label="Endereços do retorno" hidden></ol>
 <div class="grid">
 <div><label>Data do retorno *</label><input id="dataRetorno" type="date"></div>
 <div><label>Horário do retorno *</label><input id="horaRetorno" type="time"></div>
@@ -116,6 +120,7 @@ function mudarServico(){
  $('destino').placeholder=urbano?'Ex.: Shopping, empresa ou endereço, Limeira - SP':'Endereço, cidade ou nome do local';
  $('localizarBox').style.display=urbano?'block':'none';
  $('cepBox').style.display=urbano?'block':'none';
+ mostrarRetorno();
 }
 let enderecosConfirmados=false;
 function numeroDigitado(txt){const m=(txt||'').match(/\b(\d{1,6})\b/);return m?m[1]:''}
@@ -154,6 +159,7 @@ async function localizarEnderecos(){
  try{
   if(co){const j=await buscarCEP(co);if(!j)throw new Error('CEP de saída não encontrado.');o=montarEnderecoCEP(j,no);$('origem').value=o}
   if(cd){const j=await buscarCEP(cd);if(!j)throw new Error('CEP de destino não encontrado.');d=montarEnderecoCEP(j,nd);$('destino').value=d}
+  mostrarRetorno();
   let a=null,b=null,erroA='',erroB='';
   try{a=await acharLocal(o)}catch(e){erroA=e.message}
   try{b=await acharLocal(d)}catch(e){erroB=e.message}
@@ -174,6 +180,7 @@ function mudarTrajeto(){
  $('rotuloDataIda').textContent=volta?'Data da ida *':'Data *';
  $('rotuloHoraIda').textContent=volta?'Horário da ida *':'Horário *';
  if(volta&&!dataRetornoPersonalizada) $('dataRetorno').value=$('data').value;
+ mostrarRetorno();
 }
 $('data').addEventListener('change',()=>{
  if($('tipo').value==='Ida e volta'&&!dataRetornoPersonalizada){
@@ -181,11 +188,88 @@ $('data').addEventListener('change',()=>{
  }
 });
 const listaParadas=$('listaParadas');
+const adicionarParada=$('adicionarParada');
+let proximoIdParada=0;
+
+function numerarParadas(){
+ Array.from(listaParadas.children).forEach((linha, indice)=>{
+  const numero=indice+1;
+  linha.querySelector('label').textContent='Parada '+numero;
+  linha.querySelector('button').setAttribute('aria-label','Remover parada '+numero);
+ });
+}
+
+adicionarParada.addEventListener('click',()=>{
+ const linha=document.createElement('div');
+ const label=document.createElement('label');
+ const campos=document.createElement('div');
+ campos.className='parada-campos';
+ const endereco=document.createElement('input');
+ endereco.addEventListener('input',mostrarRetorno);
+ endereco.id='enderecoParada'+(++proximoIdParada);
+ endereco.placeholder='Endereço ou nome do local';
+ label.htmlFor=endereco.id;
+ const remover=document.createElement('button');
+ remover.type='button';
+ remover.textContent='Remover';
+ remover.addEventListener('click',()=>{
+  const foco=linha.nextElementSibling?.querySelector('input')||adicionarParada;
+  linha.remove();
+  numerarParadas();
+  mostrarRetorno();
+  foco.focus();
+ });
+ campos.append(endereco,remover);
+ linha.append(label,campos);
+ listaParadas.append(linha);
+ numerarParadas();
+ endereco.focus();
+});
+
+function numeroDoEmbarqueGPS(){
+ if($('numeroGpsBox').hidden)return '';
+ return $('numeroGps').value.trim() || ($('servico').value==='urbano' ? $('numOrigem').value.trim() : '');
+}
+
+function enderecosDoTrajeto(){
+ const origem=$('origem').value.trim(),destino=$('destino').value.trim();
+ const numeroGPS=numeroDoEmbarqueGPS();
+ const paradas=Array.from(listaParadas.querySelectorAll('input'), campo=>campo.value.trim()).filter(Boolean);
+ const enderecoCompleto=(endereco,cep,numero)=>endereco
+  +($(cep).value.trim()?' | CEP: '+$(cep).value.trim():'')
+  +(numero&&$(numero).value.trim()?' | Nº: '+$(numero).value.trim():'');
+ const partesOrigem=origem.split(', ');
+ if(numeroGPS)partesOrigem.splice(1,0,numeroGPS);
+ const saida=enderecoCompleto(partesOrigem.join(', '),'cepOrigem',numeroGPS?'':'numOrigem');
+ const chegada=enderecoCompleto(destino,'cepDestino','numDestino');
+ return {saida,chegada,paradas};
+}
+
+function mostrarRetorno(){
+ if($('tipo').value!=='Ida e volta')return;
+ const lista=$('enderecosRetorno'),pendente=$('retornoPendente');
+ const completo=Boolean($('origem').value.trim()&&$('destino').value.trim());
+ pendente.hidden=completo;
+ lista.hidden=!completo;
+ lista.replaceChildren();
+ if(!completo)return;
+ const {saida,chegada,paradas}=enderecosDoTrajeto();
+ const pontos=['Saída: '+chegada,...paradas.reverse().map(endereco=>'Parada: '+endereco),'Desembarque final: '+saida];
+ for(const ponto of pontos){
+  const item=document.createElement('li');
+  item.textContent=ponto;
+  lista.append(item);
+ }
+}
 
 async function enviar(){
  if(window.michelonSending)return;
  const nome=$('nome').value.trim(),origem=$('origem').value.trim(),destino=$('destino').value.trim(),data=$('data').value,hora=$('hora').value;
  if(!nome||!origem||!destino||!data||!hora){alert('Preencha nome, origem, destino, data e horário.');return}
+ const numeroGPS=numeroDoEmbarqueGPS();
+ if(!$('numeroGpsBox').hidden&&!numeroGPS){
+  alert('Informe o número do primeiro embarque ou digite S/N.');$('numeroGps').focus();return;
+ }
  if($('servico').value==='urbano'&&!enderecosConfirmados){alert('Primeiro toque em “Localizar endereços” para conferir saída e destino.');return}
  if($('tipo').value==='Ida e volta'){
   if(!$('dataRetorno').value||!$('horaRetorno').value){
@@ -196,16 +280,14 @@ async function enviar(){
  window.michelonSending=true;let livre=false;try{livre=typeof window.michelonCheckRequest==='function'&&await window.michelonCheckRequest()}catch(e){document.getElementById('avPublicStatus').textContent='Não foi possível consultar a agenda. Tente novamente.'}finally{window.michelonSending=false}
  if(agendaSnapshot!==['data','hora','dataRetorno','horaRetorno','tipo'].map(id=>$(id).value).join('|')){alert('Data ou horário alterado durante a consulta. Confira e tente novamente.');return}
  if(!livre){alert(document.getElementById('avPublicStatus').textContent);return}
+ if(origem!==$('origem').value.trim() || numeroGPS!==numeroDoEmbarqueGPS()){
+  alert('O primeiro embarque mudou durante a consulta. Confira e tente novamente.');return;
+ }
  const dataBR=data.split('-').reverse().join('/');
  const retorno=$('tipo').value==='Ida e volta';
  const outraData=retorno&&$('dataRetorno').value!==data;
  const trajeto=outraData?'Ida e volta em datas diferentes':$('tipo').value;
- const paradas=Array.from(listaParadas.querySelectorAll('input'), campo=>campo.value.trim()).filter(Boolean);
- const enderecoCompleto=(endereco,cep,numero)=>endereco
-  +($(cep).value.trim()?' | CEP: '+$(cep).value.trim():'')
-  +($(numero).value.trim()?' | Nº: '+$(numero).value.trim():'');
- const saida=enderecoCompleto(origem,'cepOrigem','numOrigem');
- const chegada=enderecoCompleto(destino,'cepDestino','numDestino');
+ const {saida,chegada,paradas}=enderecosDoTrajeto();
  const linhas=['🚐 *SOLICITAÇÃO DE COTAÇÃO - MICHELON*','',
  '👤 Cliente: '+nome,
  $('fone').value.trim()?'📱 WhatsApp: '+$('fone').value.trim():'',
@@ -242,11 +324,18 @@ const pontosRapidos=[
 ];
 function semAcento(v){return (v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim()}
 const buscas={};
+function limparNumeroGPS(){
+ $('numeroGpsBox').hidden=true;
+ $('numeroGps').value='';
+}
+
 function aplicarLocal(id,valor){
+ if(id==='origem')limparNumeroGPS();
  $(id).value=valor; $('sug_'+id).style.display='none'; $('note_'+id).textContent='✓ Local selecionado';
  if(id==='destino'&&$('aeroportoRapido')){
   const sel=$('aeroportoRapido');sel.value=Array.from(sel.options).some(o=>o.value===valor)?valor:'';
  }
+ mostrarRetorno();
 }
 function mostrarLocais(id,items){
  const box=$('sug_'+id);box.replaceChildren();
@@ -282,12 +371,20 @@ async function sugerirLocais(id){
 }
 ['origem','destino'].forEach(id=>{
  const el=$(id);el.setAttribute('autocomplete','off');
- el.addEventListener('input',()=>sugerirLocais(id));
+ el.addEventListener('input',()=>{
+  if(id==='origem'&&!$('numeroGpsBox').hidden){
+   limparNumeroGPS();
+   $('gpsStatus').textContent='Confira se o endereço de embarque inclui o número.';
+  }
+  mostrarRetorno();
+  sugerirLocais(id);
+ });
  el.addEventListener('focus',()=>{if(el.value.trim().length>=3)sugerirLocais(id)});
  el.addEventListener('keydown',e=>{if(e.key==='Escape')$('sug_'+id).style.display='none'});
  el.addEventListener('blur',()=>setTimeout(()=>$('sug_'+id).style.display='none',180));
 });
 
+for(const id of ['numeroGps','cepOrigem','numOrigem','cepDestino','numDestino'])$(id).addEventListener('input',mostrarRetorno);
 mudarTrajeto();
 
 // GPS público: exige HTTPS (ou localhost) e consentimento do visitante.
@@ -303,7 +400,7 @@ async function localizarOrigemGPS(){
   const pos=await new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:true,timeout:15000,maximumAge:60000}));
   const {latitude,longitude}=pos.coords;
   st.textContent='📍 Localização encontrada. Buscando endereço...';
-  let endereco='';
+  let endereco='', pedirNumero=false;
   try{
    const ctrl=new AbortController();const tm=setTimeout(()=>ctrl.abort(),12000);
    try{
@@ -312,7 +409,9 @@ async function localizarOrigemGPS(){
     if(!r.ok)throw new Error('Serviço de endereço indisponível');
     const data=await r.json();
     const a=data.address||{};
-    endereco=[a.road||a.pedestrian||a.residential||a.neighbourhood,a.house_number,a.suburb||a.neighbourhood,a.city||a.town||a.village||a.municipality,a.state].filter(Boolean).join(', ') || data.display_name || '';
+    const rua=a.road||a.pedestrian||a.residential;
+    pedirNumero=Boolean(rua&&!a.house_number);
+    endereco=[rua||a.neighbourhood,a.house_number,a.suburb||a.neighbourhood,a.city||a.town||a.village||a.municipality,a.state].filter(Boolean).join(', ') || data.display_name || '';
    }finally{clearTimeout(tm)}
   }catch(e){ /* Conserva coordenadas GPS se não conseguir o endereço. */ }
   const valor=endereco || latitude.toFixed(6)+', '+longitude.toFixed(6);
@@ -321,7 +420,10 @@ async function localizarOrigemGPS(){
    return;
   }
   aplicarLocal('origem',valor);
-  st.textContent=endereco?'✅ Confira o endereço de embarque.':'⚠️ GPS encontrado, mas não foi possível obter o endereço. Confira a origem antes de enviar.';
+  $('numeroGpsBox').hidden=!pedirNumero;
+  mostrarRetorno();
+  st.textContent=pedirNumero?'📍 Confira a rua e informe o número do imóvel abaixo.':
+   endereco?'✅ Confira o endereço de embarque.':'⚠️ GPS encontrado, mas não foi possível obter o endereço. Confira a origem antes de enviar.';
  }catch(e){
   const msg=e&&e.code===1?'Permissão de localização negada. Você pode digitar a origem.':e&&e.code===3?'O GPS demorou demais. Tente novamente ou digite a origem.':'Não foi possível obter sua localização. Digite a origem.';
   st.textContent='⚠️ '+msg;
